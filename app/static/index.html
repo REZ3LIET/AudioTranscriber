@@ -1,0 +1,378 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>AudoTranscriber</title>
+<!-- Fully self-contained: no external scripts, fonts or images (nothing leaves localhost). -->
+<style>
+  :root {
+    --bg: #f6f7f9; --panel: #fff; --text: #1d2330; --muted: #677085; --line: #e2e5eb;
+    --accent: #3b5bdb; --accent-weak: #e7ecff; --ok: #2b8a3e; --warn: #b26a00; --err: #c92a2a;
+    --hl: #fff3bf;
+    --s1: #3b5bdb; --s2: #c2255c; --s3: #2b8a3e; --s4: #e8590c; --s5: #7048e8; --s6: #0c8599; --s7: #5c940d; --s8: #a61e4d;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #12151b; --panel: #1b1f27; --text: #e3e6ec; --muted: #949bab; --line: #2c323d;
+      --accent: #748ffc; --accent-weak: #232b45; --ok: #69db7c; --warn: #ffc078; --err: #ff8787; --hl: #3b3520;
+      --s1: #748ffc; --s2: #f783ac; --s3: #69db7c; --s4: #ffa94d; --s5: #b197fc; --s6: #66d9e8; --s7: #a9e34b; --s8: #faa2c1;
+    }
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--text); font: 15px/1.5 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+  header { display: flex; align-items: center; gap: 12px; padding: 14px 20px; border-bottom: 1px solid var(--line); background: var(--panel); flex-wrap: wrap; }
+  header h1 { font-size: 17px; margin: 0; }
+  .pill { font-size: 12px; padding: 3px 9px; border-radius: 99px; background: var(--accent-weak); color: var(--muted); }
+  .pill.ok { color: var(--ok); } .pill.warn { color: var(--warn); } .pill.err { color: var(--err); }
+  .lock { margin-left: auto; font-size: 12px; color: var(--muted); }
+  main { display: grid; grid-template-columns: 340px 1fr; gap: 16px; padding: 16px; max-width: 1400px; margin: 0 auto; }
+  @media (max-width: 860px) { main { grid-template-columns: 1fr; padding: 16px; } }
+  .card { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 14px; }
+  .card h2 { font-size: 13px; text-transform: uppercase; letter-spacing: .04em; color: var(--muted); margin: 0 0 10px; }
+  aside { display: flex; flex-direction: column; gap: 16px; min-width: 0; }
+  #drop { border: 2px dashed var(--line); border-radius: 10px; padding: 26px 12px; text-align: center; cursor: pointer; color: var(--muted); transition: .15s; }
+  #drop.over, #drop:hover { border-color: var(--accent); background: var(--accent-weak); color: var(--text); }
+  #drop strong { color: var(--text); display: block; margin-bottom: 4px; }
+  label { display: block; font-size: 13px; color: var(--muted); margin: 10px 0 4px; }
+  select, input[type=text], input[type=number], textarea { width: 100%; padding: 7px 9px; border: 1px solid var(--line); border-radius: 7px; background: var(--bg); color: var(--text); font: inherit; }
+  textarea { resize: vertical; min-height: 54px; }
+  .row { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 8px; }
+  .row label { margin-top: 4px; }
+  .check { display: flex; align-items: center; gap: 8px; margin-top: 12px; color: var(--text); font-size: 14px; }
+  .hint { font-size: 12px; color: var(--muted); margin-top: 4px; }
+  button { font: inherit; font-size: 13px; padding: 6px 11px; border-radius: 7px; border: 1px solid var(--line); background: var(--panel); color: var(--text); cursor: pointer; }
+  button:hover { border-color: var(--accent); }
+  button.primary { background: var(--accent); border-color: var(--accent); color: #fff; }
+  button:disabled { opacity: .5; cursor: default; }
+  #jobs { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 8px; }
+  #jobs li { border: 1px solid var(--line); border-radius: 8px; padding: 8px 10px; cursor: pointer; }
+  #jobs li.active { border-color: var(--accent); background: var(--accent-weak); }
+  #jobs .name { font-weight: 600; font-size: 14px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  #jobs .meta { font-size: 12px; color: var(--muted); display: flex; justify-content: space-between; gap: 6px; }
+  .bar { height: 4px; background: var(--line); border-radius: 4px; margin-top: 6px; overflow: hidden; }
+  .bar > div { height: 100%; background: var(--accent); width: 0; transition: width .4s; }
+  .empty { color: var(--muted); font-size: 14px; text-align: center; padding: 40px 10px; }
+  #view { min-width: 0; }
+  .toolbar { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-bottom: 12px; }
+  .toolbar .spacer { flex: 1; }
+  audio { width: 100%; margin-bottom: 12px; }
+  .speakers { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 12px; }
+  .speakers input { width: 150px; border-left: 4px solid var(--c); }
+  .utt { display: grid; grid-template-columns: 64px 1fr; gap: 10px; padding: 8px 6px; border-radius: 6px; }
+  .utt:hover { background: var(--bg); }
+  .utt.now { background: var(--hl); }
+  .ts { font-variant-numeric: tabular-nums; color: var(--muted); font-size: 12px; padding-top: 3px; cursor: pointer; }
+  .ts:hover { color: var(--accent); }
+  .who { font-weight: 600; font-size: 13px; color: var(--c); }
+  .txt { white-space: pre-wrap; word-wrap: break-word; }
+  .low { text-decoration: underline dotted var(--warn); text-underline-offset: 3px; }
+  #transcript { max-height: calc(100vh - 290px); overflow: auto; }
+  .note { font-size: 13px; padding: 8px 10px; border-radius: 7px; background: var(--accent-weak); margin-bottom: 12px; }
+  .note.warn { color: var(--warn); }
+  .note.err { color: var(--err); }
+  mark { background: var(--hl); color: inherit; }
+</style>
+</head>
+<body>
+<header>
+  <h1>AudoTranscriber</h1>
+  <span id="st-model" class="pill">loading…</span>
+  <span id="st-diar" class="pill">…</span>
+  <span class="lock" title="Server is bound to localhost and runs with the Hugging Face hub in offline mode.">🔒 Local only: audio never leaves this machine</span>
+</header>
+<main>
+  <aside>
+    <section class="card">
+      <h2>New transcription</h2>
+      <div id="drop" tabindex="0" role="button" aria-label="Choose audio files">
+        <strong>Drop audio or video files here</strong>
+        or click to browse (mp3, wav, m4a, flac, ogg, mp4, mkv…)
+      </div>
+      <input id="file" type="file" accept="audio/*,video/*" multiple hidden>
+
+      <label for="language">Language</label>
+      <select id="language">
+        <option value="">Auto-detect</option>
+        <option value="en">English</option><option value="hi">Hindi</option><option value="mr">Marathi</option>
+        <option value="es">Spanish</option><option value="fr">French</option><option value="de">German</option>
+        <option value="it">Italian</option><option value="pt">Portuguese</option><option value="nl">Dutch</option>
+        <option value="ja">Japanese</option><option value="zh">Chinese</option><option value="ko">Korean</option>
+        <option value="ar">Arabic</option><option value="ru">Russian</option><option value="ta">Tamil</option>
+        <option value="te">Telugu</option><option value="bn">Bengali</option><option value="ur">Urdu</option>
+      </select>
+
+      <label for="task">Output</label>
+      <select id="task">
+        <option value="transcribe">Transcribe (same language)</option>
+        <option value="translate">Translate to English</option>
+      </select>
+
+      <label class="check"><input id="diarize" type="checkbox" checked> Identify speakers</label>
+      <div class="row" id="spk-row">
+        <div><label for="num">Exactly</label><input id="num" type="number" min="1" max="50" placeholder="auto"></div>
+        <div><label for="min">Min</label><input id="min" type="number" min="1" max="50" placeholder="–"></div>
+        <div><label for="max">Max</label><input id="max" type="number" min="1" max="50" placeholder="–"></div>
+      </div>
+      <div class="hint">Knowing the speaker count improves accuracy.</div>
+
+      <label for="prompt">Vocabulary hints (optional)</label>
+      <textarea id="prompt" placeholder="Names, acronyms or jargon to spell correctly, e.g. “Dr. Kale, PyTorch, HIPAA”"></textarea>
+    </section>
+
+    <section class="card">
+      <h2>This session</h2>
+      <ul id="jobs"></ul>
+      <div class="hint" id="ttl-hint">Results are held in memory only and auto-deleted after a while. Download what you need.</div>
+    </section>
+  </aside>
+
+  <section id="view" class="card">
+    <div class="empty" id="placeholder">Upload a file to get started. Transcripts appear here.</div>
+  </section>
+</main>
+
+<script>
+"use strict";
+const $ = (s, el = document) => el.querySelector(s);
+const state = { jobs: new Map(), files: new Map(), selected: null, names: {}, audioUrl: null, health: null };
+
+const esc = s => String(s).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+const clock = t => { t = Math.floor(t); const h = Math.floor(t / 3600), m = Math.floor(t / 60) % 60, s = t % 60;
+  return (h ? h + ":" + String(m).padStart(2, "0") : String(m).padStart(2, "0")) + ":" + String(s).padStart(2, "0"); };
+const STATUS = { queued: "Queued", decoding: "Decoding audio", transcribing: "Transcribing", diarizing: "Identifying speakers",
+  done: "Done", error: "Failed", cancelled: "Cancelled" };
+const ACTIVE = new Set(["queued", "decoding", "transcribing", "diarizing"]);
+
+async function api(path, opts = {}) {
+  const r = await fetch(path, opts);
+  if (!r.ok) { let m = r.statusText; try { m = (await r.json()).detail || m; } catch {} throw new Error(m); }
+  return r;
+}
+
+// ---------- health ----------
+async function refreshHealth() {
+  try {
+    const h = await (await api("/api/health")).json();
+    state.health = h;
+    const m = $("#st-model");
+    m.textContent = `${h.whisper_model} · ${h.gpu || h.device.toUpperCase()}${h.whisper_loaded ? "" : " (loading…)"}`;
+    m.className = "pill " + (h.whisper_loaded ? "ok" : "");
+    const d = $("#st-diar");
+    if (h.diarization_loaded) { d.textContent = "Speaker ID ready"; d.className = "pill ok"; }
+    else if (h.diarization_error) { d.textContent = "Speaker ID unavailable"; d.className = "pill warn"; d.title = h.diarization_error; }
+    else { d.textContent = "Speaker ID loading…"; d.className = "pill"; }
+    if (!h.ffmpeg) { m.textContent = "ffmpeg missing: install it"; m.className = "pill err"; }
+    if (!h.whisper_loaded || (!h.diarization_loaded && !h.diarization_error)) setTimeout(refreshHealth, 2000);
+  } catch (e) { $("#st-model").textContent = "server offline"; $("#st-model").className = "pill err"; setTimeout(refreshHealth, 3000); }
+}
+
+// ---------- upload ----------
+const drop = $("#drop"), fileInput = $("#file");
+drop.addEventListener("click", () => fileInput.click());
+drop.addEventListener("keydown", e => { if (e.key === "Enter" || e.key === " ") fileInput.click(); });
+fileInput.addEventListener("change", () => { [...fileInput.files].forEach(upload); fileInput.value = ""; });
+["dragenter", "dragover"].forEach(ev => drop.addEventListener(ev, e => { e.preventDefault(); drop.classList.add("over"); }));
+["dragleave", "drop"].forEach(ev => drop.addEventListener(ev, e => { e.preventDefault(); drop.classList.remove("over"); }));
+drop.addEventListener("drop", e => [...e.dataTransfer.files].forEach(upload));
+$("#diarize").addEventListener("change", e => $("#spk-row").style.opacity = e.target.checked ? 1 : .4);
+
+function upload(file) {
+  const fd = new FormData();
+  fd.append("file", file);
+  fd.append("language", $("#language").value);
+  fd.append("task", $("#task").value);
+  fd.append("diarize", $("#diarize").checked);
+  fd.append("num_speakers", $("#num").value);
+  fd.append("min_speakers", $("#min").value);
+  fd.append("max_speakers", $("#max").value);
+  fd.append("initial_prompt", $("#prompt").value);
+
+  const tmpId = "up-" + Math.random().toString(36).slice(2);
+  state.jobs.set(tmpId, { id: tmpId, filename: file.name, status: "uploading", progress: 0 });
+  renderJobs();
+  const xhr = new XMLHttpRequest();  // XHR for upload progress
+  xhr.open("POST", "/api/jobs");
+  xhr.upload.onprogress = e => { if (e.lengthComputable) { state.jobs.get(tmpId).progress = e.loaded / e.total; renderJobs(); } };
+  xhr.onload = () => {
+    state.jobs.delete(tmpId);
+    if (xhr.status >= 200 && xhr.status < 300) {
+      const job = JSON.parse(xhr.responseText);
+      state.jobs.set(job.id, job); state.files.set(job.id, file);
+      if (!state.selected || !state.jobs.has(state.selected)) select(job.id);
+      poll(job.id);
+    } else {
+      let msg = xhr.statusText; try { msg = JSON.parse(xhr.responseText).detail; } catch {}
+      state.jobs.set(tmpId, { id: tmpId, filename: file.name, status: "error", error: String(msg), progress: 0 });
+    }
+    renderJobs();
+  };
+  xhr.onerror = () => { state.jobs.set(tmpId, { id: tmpId, filename: file.name, status: "error", error: "Upload failed", progress: 0 }); renderJobs(); };
+  xhr.send(fd);
+}
+
+async function poll(id) {
+  while (state.jobs.has(id)) {
+    try {
+      const j = await (await api("/api/jobs/" + id)).json();
+      const prev = state.jobs.get(id);
+      state.jobs.set(id, j);
+      renderJobs();
+      if (state.selected === id && (prev?.status !== j.status || !ACTIVE.has(j.status))) renderView();
+      else if (state.selected === id) updateProgressView(j);
+      if (!ACTIVE.has(j.status)) return;
+    } catch (e) {
+      const j = state.jobs.get(id); if (j) { j.status = "error"; j.error = e.message; renderJobs(); if (state.selected === id) renderView(); }
+      return;
+    }
+    await new Promise(r => setTimeout(r, 1000));
+  }
+}
+
+// ---------- job list ----------
+function renderJobs() {
+  const ul = $("#jobs");
+  if (!state.jobs.size) { ul.innerHTML = '<li style="cursor:default;color:var(--muted);font-size:13px">No files yet.</li>'; return; }
+  ul.innerHTML = [...state.jobs.values()].map(j => {
+    const label = j.status === "uploading" ? "Uploading" : (STATUS[j.status] || j.status);
+    const pct = j.status === "done" ? "" : (ACTIVE.has(j.status) || j.status === "uploading") ? Math.round(j.progress * 100) + "%" : "";
+    return `<li data-id="${esc(j.id)}" class="${j.id === state.selected ? "active" : ""}">
+      <div class="name" title="${esc(j.filename)}">${esc(j.filename)}</div>
+      <div class="meta"><span style="color:${j.status === "error" ? "var(--err)" : j.status === "done" ? "var(--ok)" : "inherit"}">${esc(label)}</span><span>${pct}</span></div>
+      ${(ACTIVE.has(j.status) || j.status === "uploading") ? `<div class="bar"><div style="width:${j.progress * 100}%"></div></div>` : ""}
+    </li>`;
+  }).join("");
+  ul.querySelectorAll("li[data-id]").forEach(li => li.onclick = () => select(li.dataset.id));
+}
+
+function select(id) {
+  if (state.selected !== id) {
+    state.selected = id; state.names = {};
+    if (state.audioUrl) { URL.revokeObjectURL(state.audioUrl); state.audioUrl = null; }
+  }
+  renderJobs(); renderView();
+}
+
+// ---------- transcript view ----------
+function speakerColor(name, speakers) { const i = speakers.indexOf(name); return `var(--s${(i % 8) + 1})`; }
+const displayName = spk => state.names[spk] || spk;
+
+function updateProgressView(j) {
+  const bar = $("#view .bar > div"); if (bar) bar.style.width = (j.progress * 100) + "%";
+  const lab = $("#view .plabel"); if (lab) lab.textContent = `${STATUS[j.status] || j.status}… ${Math.round(j.progress * 100)}%`;
+}
+
+function renderView() {
+  const v = $("#view"), j = state.jobs.get(state.selected);
+  if (!j) { v.innerHTML = '<div class="empty">Upload a file to get started. Transcripts appear here.</div>'; return; }
+  const actions = `<button id="b-del" title="Remove from server memory">Delete</button>`;
+  if (j.status === "uploading" || ACTIVE.has(j.status)) {
+    v.innerHTML = `<div class="toolbar"><strong>${esc(j.filename)}</strong><span class="spacer"></span>
+      ${j.status !== "uploading" ? '<button id="b-cancel">Cancel</button>' : ""}</div>
+      <div class="plabel" style="color:var(--muted)"></div><div class="bar" style="height:6px"><div></div></div>
+      <div class="hint" style="margin-top:10px">The first run after starting the server also loads the models, which takes a little longer.</div>`;
+    updateProgressView(j);
+    const c = $("#b-cancel"); if (c) c.onclick = () => api(`/api/jobs/${j.id}/cancel`, { method: "POST" });
+    return;
+  }
+  if (j.status !== "done") {
+    v.innerHTML = `<div class="toolbar"><strong>${esc(j.filename)}</strong><span class="spacer"></span>${j.id.startsWith("up-") ? "" : actions}</div>
+      <div class="note err">${esc(STATUS[j.status] || j.status)}${j.error ? ": " + esc(j.error) : ""}</div>`;
+    bindDelete(j); return;
+  }
+  const r = j.result, m = r.meta, speakers = m.speakers || [];
+  const file = state.files.get(j.id);
+  if (file && !state.audioUrl) state.audioUrl = URL.createObjectURL(file);
+  const lang = m.language ? `${m.language.toUpperCase()} (${Math.round(m.language_probability * 100)}%)` : "";
+  v.innerHTML = `
+    <div class="toolbar">
+      <strong>${esc(j.filename)}</strong>
+      <span class="pill">${clock(m.duration)}</span>${lang ? `<span class="pill">${esc(lang)}</span>` : ""}
+      ${m.task === "translate" ? '<span class="pill">translated → EN</span>' : ""}
+      <span class="pill">${j.finished && j.started ? Math.round(j.finished - j.started) + "s to process" : ""}</span>
+      <span class="spacer"></span>
+      <input id="search" type="text" placeholder="Search…" style="width:150px">
+      <button id="b-copy">Copy</button>
+      <select id="fmt" style="width:auto"><option value="txt">TXT</option><option value="srt">SRT</option><option value="vtt">VTT</option><option value="json">JSON</option></select>
+      <button id="b-dl" class="primary">Download</button>
+      ${actions}
+    </div>
+    ${m.diarization_note ? `<div class="note warn">Speakers were not identified. ${esc(m.diarization_note)}</div>` : ""}
+    ${state.audioUrl ? `<audio id="player" controls preload="metadata" src="${state.audioUrl}"></audio>` : ""}
+    ${speakers.length ? `<div class="speakers">${speakers.map(s =>
+      `<input type="text" data-spk="${esc(s)}" value="${esc(displayName(s))}" title="Rename ${esc(s)}" style="--c:${speakerColor(s, speakers)}">`).join("")}</div>` : ""}
+    <div id="transcript">${r.utterances.length ? "" : '<div class="empty">No speech detected.</div>'}</div>`;
+  renderTranscript();
+
+  v.querySelectorAll(".speakers input").forEach(inp => inp.oninput = () => {
+    state.names[inp.dataset.spk] = inp.value.trim() || inp.dataset.spk;
+    v.querySelectorAll(`.who[data-spk="${CSS.escape(inp.dataset.spk)}"]`).forEach(el => el.textContent = displayName(inp.dataset.spk));
+  });
+  $("#search").oninput = renderTranscript;
+  $("#b-copy").onclick = async () => {
+    const r2 = await api(`/api/jobs/${j.id}/export`, { method: "POST", headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ format: "txt", speaker_names: state.names }) });
+    await navigator.clipboard.writeText(await r2.text());
+    $("#b-copy").textContent = "Copied ✓"; setTimeout(() => { const b = $("#b-copy"); if (b) b.textContent = "Copy"; }, 1500);
+  };
+  $("#b-dl").onclick = async () => {
+    const fmt = $("#fmt").value;
+    const r2 = await api(`/api/jobs/${j.id}/export`, { method: "POST", headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ format: fmt, speaker_names: state.names }) });
+    const url = URL.createObjectURL(await r2.blob());
+    const a = Object.assign(document.createElement("a"), { href: url, download: (j.filename.replace(/\.[^.]+$/, "") || "transcript") + "." + fmt });
+    a.click(); setTimeout(() => URL.revokeObjectURL(url), 1000);
+  };
+  bindDelete(j);
+  const player = $("#player");
+  if (player) player.ontimeupdate = () => {
+    const t = player.currentTime;
+    $("#transcript").querySelectorAll(".utt").forEach(el => el.classList.toggle("now", t >= +el.dataset.s && t < +el.dataset.e));
+  };
+}
+
+function renderTranscript() {
+  const j = state.jobs.get(state.selected); if (!j?.result) return;
+  const speakers = j.result.meta.speakers || [];
+  const q = ($("#search")?.value || "").trim().toLowerCase();
+  const hl = s => { if (!q) return esc(s); const i = s.toLowerCase().indexOf(q);
+    return i < 0 ? esc(s) : esc(s.slice(0, i)) + "<mark>" + esc(s.slice(i, i + q.length)) + "</mark>" + hl(s.slice(i + q.length)); };
+  const box = $("#transcript");
+  box.innerHTML = j.result.utterances.filter(u => !q || u.text.toLowerCase().includes(q)).map(u => {
+    // Words Whisper was unsure about get a dotted underline (only when not searching).
+    const body = q || !u.words?.length ? hl(u.text)
+      : u.words.map(w => w.probability < 0.5 ? `<span class="low" title="low confidence">${esc(w.text)}</span>` : esc(w.text)).join("").trim();
+    return `<div class="utt" data-s="${u.start}" data-e="${u.end}">
+      <div class="ts" title="Play from here">${clock(u.start)}</div>
+      <div>${u.speaker ? `<div class="who" data-spk="${esc(u.speaker)}" style="--c:${speakerColor(u.speaker, speakers)}">${esc(displayName(u.speaker))}</div>` : ""}
+      <div class="txt">${body}</div></div></div>`;
+  }).join("") || '<div class="empty">No matches.</div>';
+  box.querySelectorAll(".utt").forEach(el => el.querySelector(".ts").onclick = () => {
+    const p = $("#player"); if (p) { p.currentTime = +el.dataset.s; p.play(); }
+  });
+}
+
+function bindDelete(j) {
+  const b = $("#b-del"); if (!b) return;
+  b.onclick = async () => {
+    if (!confirm("Delete this transcript from server memory?")) return;
+    try { await api("/api/jobs/" + j.id, { method: "DELETE" }); } catch {}
+    state.jobs.delete(j.id); state.files.delete(j.id);
+    state.selected = [...state.jobs.keys()].pop() || null;
+    if (state.audioUrl) { URL.revokeObjectURL(state.audioUrl); state.audioUrl = null; }
+    renderJobs(); renderView();
+  };
+}
+
+// Restore jobs still in server memory (e.g. after a page reload). Audio playback needs a re-upload.
+(async () => {
+  refreshHealth();
+  try {
+    for (const j of await (await api("/api/jobs")).json()) { state.jobs.set(j.id, j); poll(j.id); }
+    if (state.jobs.size) select([...state.jobs.keys()].pop());
+  } catch {}
+  renderJobs();
+})();
+</script>
+</body>
+</html>

@@ -1,0 +1,8 @@
+faster-whisper==1.2.1
+pyannote.audio==4.0.7
+fastapi==0.162.5
+uvicorn[standard]
+python-multipart
+# CTranslate2 (inside faster-whisper) needs CUDA 12 cuBLAS; torch may ship CUDA 13.
+nvidia-cublas-cu12; sys_platform == "linux"
+pytest
