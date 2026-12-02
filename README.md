@@ -1,3 +1,4 @@
+# AudoTranscriber
 ---
 title: AudoTranscriber: local, private audio transcription with speaker labels
 date: 2026-11-22
@@ -7,7 +8,6 @@ url: http://127.0.0.1:8765
 verification: "8 unit tests pass; E2E 19.4 s clip → transcript in 0.8 s on RTX 4050 (6 GB), large-v3-turbo int8_float16"
 ---
 
-# AudoTranscriber
 
 Drag an audio or video file into a localhost web page and get a timestamped transcript.
 Each line is labelled with its speaker. You can download it as TXT, SRT, VTT or JSON.
